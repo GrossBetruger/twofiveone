@@ -4,7 +4,7 @@ import {
   generateTwoFiveOrNotQuestion,
   TwoFiveOrNotQuestion,
 } from '../theory/twoFiveOrNot';
-import { QualityFilter } from '../types/quiz';
+import { QualityFilter, TargetMode } from '../types/quiz';
 import { synth } from '../audio/synth';
 import { SheetStaff } from './SheetStaff';
 
@@ -13,6 +13,7 @@ interface TwoFiveOrNotViewProps {
 }
 
 export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled }) => {
+  const [displayMode, setDisplayMode] = useState<TargetMode>('chords');
   const [quality, setQuality] = useState<QualityFilter>('both');
   const [question, setQuestion] = useState<TwoFiveOrNotQuestion>(() =>
     generateTwoFiveOrNotQuestion('both')
@@ -91,6 +92,24 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
       {/* Minimal Filter Bar */}
       <div className="toolbar">
         <div className="segmented">
+          {(['chords', 'notes'] as TargetMode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={displayMode === m ? 'active' : ''}
+              onClick={() => {
+                if (m !== displayMode) {
+                  setDisplayMode(m);
+                  nextCard();
+                }
+              }}
+            >
+              {m === 'chords' ? 'Chords' : 'Notes'}
+            </button>
+          ))}
+        </div>
+
+        <div className="segmented">
           {(['major', 'minor', 'both'] as QualityFilter[]).map((q) => (
             <button
               key={q}
@@ -107,7 +126,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
         </div>
       </div>
 
-      {/* Main Hot-or-Not Sheet Card */}
+      {/* Main Hot-or-Not Card */}
       <section
         className={`quiz-card ${
           answer ? (answer.isCorrect ? 'state-correct' : 'state-wrong') : ''
@@ -115,7 +134,9 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
       >
         <div className="question-top">
           <div className="hon-meta">
-            <span className="quality-pill">2-5 or Not?</span>
+            <span className="quality-pill">
+              2-5 or Not · {displayMode === 'chords' ? 'Chords' : 'Notes'}
+            </span>
             {score.total > 0 && (
               <span className="mono muted hon-score">
                 {score.correct}/{score.total}
@@ -141,12 +162,24 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
           </button>
         </div>
 
-        <SheetStaff
-          chord1={question.chord1}
-          chord2={question.chord2}
-          activeMeasure={activeMeasure}
-          revealSymbols={answer !== null}
-        />
+        {displayMode === 'notes' ? (
+          <SheetStaff
+            chord1={question.chord1}
+            chord2={question.chord2}
+            activeMeasure={activeMeasure}
+            revealSymbols={answer !== null}
+          />
+        ) : (
+          <div className="hon-chart" aria-label="Two chord symbols">
+            <div className={`hon-chord-box ${activeMeasure === 0 ? 'is-playing' : ''}`}>
+              <span className="hon-chord-sym mono">{question.chord1.displaySymbol}</span>
+            </div>
+            <span className="hon-barline" aria-hidden="true" />
+            <div className={`hon-chord-box ${activeMeasure === 1 ? 'is-playing' : ''}`}>
+              <span className="hon-chord-sym mono">{question.chord2.displaySymbol}</span>
+            </div>
+          </div>
+        )}
 
         {/* Binary Choice Buttons */}
         {answer === null ? (
