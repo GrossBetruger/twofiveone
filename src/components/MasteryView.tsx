@@ -19,6 +19,10 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
 
   const accuracy =
     stats.totalAttempts > 0 ? Math.round((stats.totalCorrect / stats.totalAttempts) * 100) : 0;
+  const honAccuracy =
+    stats.twoFiveOrNot.attempts > 0
+      ? Math.round((stats.twoFiveOrNot.correct / stats.twoFiveOrNot.attempts) * 100)
+      : 0;
 
   const list = tab === 'major' ? MAJOR_PROGRESSIONS : MINOR_PROGRESSIONS;
 
@@ -36,7 +40,7 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
         <div className="kpi-card">
           <div className="kpi-label">
             <Target size={15} className="accent-gold" />
-            <span>Overall Accuracy</span>
+            <span>2-5-1 Accuracy</span>
           </div>
           <div className="kpi-value mono">{stats.totalAttempts > 0 ? `${accuracy}%` : '—'}</div>
           <div className="kpi-sub muted">
@@ -46,20 +50,27 @@ export const MasteryView: React.FC<MasteryViewProps> = ({
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <Flame size={15} className="accent-gold" />
-            <span>Best Streak</span>
+            <Trophy size={15} className="accent-gold" />
+            <span>2-5 or Not</span>
           </div>
-          <div className="kpi-value mono">{stats.bestStreak}</div>
-          <div className="kpi-sub muted">Current: {stats.currentStreak}</div>
+          <div className="kpi-value mono">
+            {stats.twoFiveOrNot.attempts > 0 ? `${honAccuracy}%` : '—'}
+          </div>
+          <div className="kpi-sub muted">
+            {stats.twoFiveOrNot.correct} / {stats.twoFiveOrNot.attempts} · Best streak{' '}
+            {stats.twoFiveOrNot.bestStreak}
+          </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <Trophy size={15} className="accent-gold" />
-            <span>60s Sprint Best</span>
+            <Flame size={15} className="accent-gold" />
+            <span>Best Streak</span>
           </div>
-          <div className="kpi-value mono">{stats.bestTimedScore60}</div>
-          <div className="kpi-sub muted">120s Best: {stats.bestTimedScore120}</div>
+          <div className="kpi-value mono">{stats.bestStreak}</div>
+          <div className="kpi-sub muted">
+            60s Sprint: {stats.bestTimedScore60} pts
+          </div>
         </div>
 
         <div className="kpi-card kpi-action">

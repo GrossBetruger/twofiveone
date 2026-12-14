@@ -1,10 +1,18 @@
 import { ALL_PROGRESSIONS, TwoFiveOne } from '../theory/music';
+import { QualityFilter, QuizConfig, TargetMode } from '../types/quiz';
 
 export interface KeyStat {
   attempts: number;
   correct: number;
   totalResponseMs: number;
   lastPracticed: number;
+}
+
+export interface TwoFiveOrNotStats {
+  attempts: number;
+  correct: number;
+  currentStreak: number;
+  bestStreak: number;
 }
 
 export interface UserStats {
@@ -16,9 +24,17 @@ export interface UserStats {
   bestTimedScore60: number;
   bestTimedScore120: number;
   byKey: Record<string, KeyStat>; // keyed by TwoFiveOne.id e.g. "C-major"
+  twoFiveOrNot: TwoFiveOrNotStats;
+}
+
+export interface UserPrefs {
+  quiz: Partial<QuizConfig>;
+  honMode: TargetMode;
+  honQuality: QualityFilter;
 }
 
 const STORAGE_KEY = 'twofiveone_stats_v1';
+const PREFS_KEY = 'twofiveone_prefs_v1';
 
 export function createEmptyStats(): UserStats {
   return {
@@ -30,6 +46,12 @@ export function createEmptyStats(): UserStats {
     bestTimedScore60: 0,
     bestTimedScore120: 0,
     byKey: {},
+    twoFiveOrNot: {
+      attempts: 0,
+      correct: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+    },
   };
 }
 
@@ -39,10 +61,15 @@ export function loadStats(): UserStats {
     if (!raw) return createEmptyStats();
     const parsed = JSON.parse(raw) as Partial<UserStats>;
     if (parsed.version !== 1) return createEmptyStats();
+    const empty = createEmptyStats();
     return {
-      ...createEmptyStats(),
+      ...empty,
       ...parsed,
       byKey: parsed.byKey ?? {},
+      twoFiveOrNot: {
+        ...empty.twoFiveOrNot,
+        ...(parsed.twoFiveOrNot ?? {}),
+      },
     };
   } catch {
     return createEmptyStats();
@@ -52,6 +79,32 @@ export function loadStats(): UserStats {
 export function saveStats(stats: UserStats): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+export function loadPrefs(): UserPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return { quiz: {}, honMode: 'chords', honQuality: 'both' };
+    const parsed = JSON.parse(raw) as Partial<UserPrefs>;
+    return {
+      quiz: parsed.quiz ?? {},
+      honMode: parsed.honMode === 'notes' ? 'notes' : 'chords',
+      honQuality:
+        parsed.honQuality === 'major' || parsed.honQuality === 'minor'
+          ? parsed.honQuality
+          : 'both',
+    };
+  } catch {
+    return { quiz: {}, honMode: 'chords', honQuality: 'both' };
+  }
+}
+
+export function savePrefs(prefs: UserPrefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // Ignore storage quota / private mode errors
   }
@@ -90,6 +143,22 @@ export function recordAttempt(
     },
   };
 
+  saveStats(next);
+  return next;
+}
+
+export function recordTwoFiveOrNotAttempt(stats: UserStats, isCorrect: boolean): UserStats {
+  const prev = stats.twoFiveOrNot;
+  const nextStreak = isCorrect ? prev.currentStreak + 1 : 0;
+  const next: UserStats = {
+    ...stats,
+    twoFiveOrNot: {
+      attempts: prev.attempts + 1,
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      currentStreak: nextStreak,
+      bestStreak: Math.max(prev.bestStreak, nextStreak),
+    },
+  };
   saveStats(next);
   return next;
 }
@@ -137,7 +206,7 @@ export function getWeakProgressions(
   const scored = pool.map((p) => {
     const s = stats.byKey[p.id];
     if (!s || s.attempts === 0) {
-      return { p, priority: 0.55 }; // untested gets moderate-high priority
+      return { p, priority: 0.55 };
     }
     const accuracy = s.correct / s.attempts;
     return { p, priority: accuracy };

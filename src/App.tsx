@@ -1,14 +1,17 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Flame, Volume2, VolumeX } from 'lucide-react';
 import { ProgressionQuality } from './theory/music';
 import {
   clearStats,
+  loadPrefs,
   loadStats,
   recordAttempt,
   recordTimedHighScore,
+  recordTwoFiveOrNotAttempt,
+  savePrefs,
   UserStats,
 } from './storage/stats';
-import { QuizConfig } from './types/quiz';
+import { QualityFilter, QuizConfig, TargetMode } from './types/quiz';
 import { QuizSession } from './components/QuizSession';
 import { TwoFiveOrNotView } from './components/TwoFiveOrNotView';
 import { MasteryView } from './components/MasteryView';
@@ -30,8 +33,34 @@ const DEFAULT_CONFIG: QuizConfig = {
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<AppTab>('practice');
-  const [config, setConfig] = useState<QuizConfig>(DEFAULT_CONFIG);
+  const [initialPrefs] = useState(() => loadPrefs());
+
+  const [config, setConfig] = useState<QuizConfig>(() => ({
+    ...DEFAULT_CONFIG,
+    ...initialPrefs.quiz,
+    drill: 'practice', // Always start in practice mode on fresh page load
+  }));
+  const [honMode, setHonMode] = useState<TargetMode>(initialPrefs.honMode);
+  const [honQuality, setHonQuality] = useState<QualityFilter>(initialPrefs.honQuality);
   const [stats, setStats] = useState<UserStats>(() => loadStats());
+
+  // Persist user preferences in browser localStorage
+  useEffect(() => {
+    savePrefs({
+      quiz: {
+        target: config.target,
+        input: config.input,
+        quality: config.quality,
+        scope: config.scope,
+        keyFilter: config.keyFilter,
+        voicing: config.voicing,
+        soundEnabled: config.soundEnabled,
+        autoPlayOnCorrect: config.autoPlayOnCorrect,
+      },
+      honMode,
+      honQuality,
+    });
+  }, [config, honMode, honQuality]);
 
   const handleConfigChange = useCallback((patch: Partial<QuizConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
@@ -43,6 +72,10 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  const handleRecordTwoFiveOrNot = useCallback((isCorrect: boolean) => {
+    setStats((prev) => recordTwoFiveOrNotAttempt(prev, isCorrect));
+  }, []);
 
   const handleRecordTimedScore = useCallback((durationSec: 60 | 120, score: number) => {
     setStats((prev) => recordTimedHighScore(prev, durationSec, score));
@@ -121,7 +154,15 @@ export const App: React.FC = () => {
         )}
 
         {tab === 'twofiveornot' && (
-          <TwoFiveOrNotView soundEnabled={config.soundEnabled} />
+          <TwoFiveOrNotView
+            soundEnabled={config.soundEnabled}
+            displayMode={honMode}
+            quality={honQuality}
+            onDisplayModeChange={setHonMode}
+            onQualityChange={setHonQuality}
+            stats={stats.twoFiveOrNot}
+            onRecordAttempt={handleRecordTwoFiveOrNot}
+          />
         )}
 
         {tab === 'mastery' && (

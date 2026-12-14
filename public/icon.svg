@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b0c0f"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#13151a" stroke="#e8b85b" stroke-opacity="0.35" stroke-width="8"/>
+  <text x="256" y="294" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="136" font-weight="700" fill="#e8b85b" letter-spacing="-4">ii–V–I</text>
+</svg>

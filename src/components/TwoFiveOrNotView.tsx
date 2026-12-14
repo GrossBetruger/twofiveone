@@ -8,6 +8,7 @@ import {
   pickRandomRealBookSnippet,
   RealBookSnippet,
 } from '../theory/realbookSnippets';
+import { TwoFiveOrNotStats } from '../storage/stats';
 import { QualityFilter, TargetMode } from '../types/quiz';
 import { synth } from '../audio/synth';
 import { SheetStaff } from './SheetStaff';
@@ -15,23 +16,32 @@ import { LeadSheetStaff } from './LeadSheetStaff';
 
 interface TwoFiveOrNotViewProps {
   soundEnabled: boolean;
+  displayMode: TargetMode;
+  quality: QualityFilter;
+  onDisplayModeChange: (mode: TargetMode) => void;
+  onQualityChange: (q: QualityFilter) => void;
+  stats: TwoFiveOrNotStats;
+  onRecordAttempt: (isCorrect: boolean) => void;
 }
 
-export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled }) => {
-  const [displayMode, setDisplayMode] = useState<TargetMode>('chords');
-  const [quality, setQuality] = useState<QualityFilter>('both');
-
-  // Chords mode = Real Book lead sheet snippets; Notes mode = Grand Staff chord sight-reading
+export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({
+  soundEnabled,
+  displayMode,
+  quality,
+  onDisplayModeChange,
+  onQualityChange,
+  stats,
+  onRecordAttempt,
+}) => {
   const [snippet, setSnippet] = useState<RealBookSnippet>(() =>
-    pickRandomRealBookSnippet('both')
+    pickRandomRealBookSnippet(quality)
   );
   const [staffQuestion, setStaffQuestion] = useState<TwoFiveOrNotQuestion>(() =>
-    generateTwoFiveOrNotQuestion('both')
+    generateTwoFiveOrNotQuestion(quality)
   );
 
   const [answer, setAnswer] = useState<{ guess: boolean; isCorrect: boolean } | null>(null);
   const [activeMeasure, setActiveMeasure] = useState<0 | 1 | null>(null);
-  const [score, setScore] = useState({ correct: 0, total: 0, streak: 0 });
 
   const currentIsTwoFive =
     displayMode === 'chords' ? snippet.isTwoFive : staffQuestion.isTwoFive;
@@ -85,16 +95,12 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
       if (answer !== null) return;
       const isCorrect = guessIsTwoFive === currentIsTwoFive;
       setAnswer({ guess: guessIsTwoFive, isCorrect });
-      setScore((prev) => ({
-        correct: prev.correct + (isCorrect ? 1 : 0),
-        total: prev.total + 1,
-        streak: isCorrect ? prev.streak + 1 : 0,
-      }));
+      onRecordAttempt(isCorrect);
       if (soundEnabled) {
         synth.playFeedback(isCorrect);
       }
     },
-    [answer, currentIsTwoFive, soundEnabled]
+    [answer, currentIsTwoFive, onRecordAttempt, soundEnabled]
   );
 
   useEffect(() => {
@@ -137,7 +143,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
               className={displayMode === m ? 'active' : ''}
               onClick={() => {
                 if (m !== displayMode) {
-                  setDisplayMode(m);
+                  onDisplayModeChange(m);
                   nextCard(m, quality);
                 }
               }}
@@ -154,7 +160,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
               type="button"
               className={quality === q ? 'active' : ''}
               onClick={() => {
-                setQuality(q);
+                onQualityChange(q);
                 nextCard(displayMode, q);
               }}
             >
@@ -175,15 +181,15 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
             <span className="quality-pill">
               2-5 or Not · {displayMode === 'chords' ? 'Real Book' : 'Notes'}
             </span>
-            {score.total > 0 && (
+            {stats.attempts > 0 && (
               <span className="mono muted hon-score">
-                {score.correct}/{score.total}
+                {stats.correct}/{stats.attempts}
               </span>
             )}
-            {score.streak >= 2 && (
-              <span className="hon-streak mono">
+            {stats.currentStreak >= 2 && (
+              <span className="hon-streak mono" title={`Best streak: ${stats.bestStreak}`}>
                 <Flame size={13} />
-                {score.streak}
+                {stats.currentStreak}
               </span>
             )}
           </div>

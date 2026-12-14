@@ -249,13 +249,21 @@ export function generateTwoFiveOrNotQuestion(
     c2 = picked;
     explanation = `Roots move ${c1.root} → ${c2.root} (not up a 4th / down a 5th)`;
   } else if (trapType === 1) {
-    // Wrong first chord quality (e.g., dominant 7 or maj7 instead of m7 / ø7)
+    // Wrong first chord quality (dominant 7 or maj7 instead of m7 / ø7)
     const wrongQ: ChordQuality = Math.random() < 0.5 ? '7' : 'maj7';
     const candidate1 = buildNotatedChord(ii.root, wrongQ);
-    c1 = hasDoubleAcc(candidate1) ? buildNotatedChord(ii.root, 'm7' === ii.quality ? 'm7b5' : 'm7') : candidate1;
-    const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
-    c2 = buildNotatedChord(v.root, '7', avg1);
-    explanation = `${c1.displaySymbol} is not ${ii.roman}`;
+    if (!hasDoubleAcc(candidate1)) {
+      c1 = candidate1;
+      const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
+      c2 = buildNotatedChord(v.root, '7', avg1);
+      explanation = `${c1.displaySymbol} is ${wrongQ === '7' ? 'dominant' : 'major 7'}, not ${ii.roman}`;
+    } else {
+      // Fallback for sharp roots like D# where D#7/D#maj7 has double sharps: make V minor 7 instead
+      c1 = buildNotatedChord(ii.root, ii.quality);
+      const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
+      c2 = buildNotatedChord(v.root, 'm7', avg1);
+      explanation = `${c2.displaySymbol} is minor 7, not V7`;
+    }
   } else if (trapType === 2) {
     // Wrong second chord quality (e.g., m7 or maj7 instead of dominant 7)
     const wrongQ: ChordQuality = Math.random() < 0.5 ? 'm7' : 'maj7';
