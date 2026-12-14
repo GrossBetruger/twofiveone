@@ -133,6 +133,60 @@ class ElectricPianoSynth {
     this.playSequence(voicings, stepMs, onChordStart);
   }
 
+  /**
+   * Play a 2-bar Real Book lead sheet excerpt: soft Rhodes comping on beat 1 of each bar
+   * plus the rhythmic melody line on top.
+   */
+  public playLeadSheet(
+    chord1Midi: number[],
+    chord2Midi: number[],
+    melody1: { midi: number | null; beats: number }[],
+    melody2: { midi: number | null; beats: number }[],
+    bpm = 132,
+    onBarStart?: (barIdx: 0 | 1 | null) => void
+  ): void {
+    this.stopScheduled();
+    const beatMs = (60 / bpm) * 1000;
+    const barMs = beatMs * 4;
+
+    const bars = [
+      { chord: chord1Midi, melody: melody1 },
+      { chord: chord2Midi, melody: melody2 },
+    ];
+
+    bars.forEach((bar, barIdx) => {
+      const barStartMs = barIdx * barMs;
+
+      // Highlight bar + comp chord softly (shift down an octave if needed to sit under melody)
+      const compId = window.setTimeout(() => {
+        onBarStart?.(barIdx as 0 | 1);
+        const compNotes = bar.chord.map((n, i) => (i === 0 ? n : n > 67 ? n - 12 : n));
+        this.playChord(compNotes, (barMs / 1000) * 0.95, 18);
+      }, barStartMs);
+      this.activeTimeouts.push(compId);
+
+      // Schedule melody notes
+      let beatCursor = 0;
+      for (const ev of bar.melody) {
+        const noteDelayMs = barStartMs + beatCursor * beatMs;
+        const durSec = Math.max(0.18, (ev.beats * beatMs) / 1000 * 0.92);
+        if (ev.midi !== null) {
+          const midi = ev.midi;
+          const noteId = window.setTimeout(() => {
+            this.playNote(midi, durSec, 0.56);
+          }, noteDelayMs);
+          this.activeTimeouts.push(noteId);
+        }
+        beatCursor += ev.beats;
+      }
+    });
+
+    const endId = window.setTimeout(() => {
+      onBarStart?.(null);
+    }, barMs * 2 + 250);
+    this.activeTimeouts.push(endId);
+  }
+
   public playFeedback(isCorrect: boolean): void {
     if (isCorrect) {
       this.playNote(72, 0.22, 0.25, 0);

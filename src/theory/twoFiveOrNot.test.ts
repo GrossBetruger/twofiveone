@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildNotatedChord, generateTwoFiveOrNotQuestion } from './twoFiveOrNot';
+import { REALBOOK_SNIPPETS } from './realbookSnippets';
 
 describe('Two-Five or Not generator & staff notation', () => {
   it('spells chord tones without double accidentals and in playable Grand Staff range', () => {
@@ -60,6 +61,23 @@ describe('Two-Five or Not generator & staff notation', () => {
           expect(n.accidental).not.toBe('bb');
         }
       }
+    }
+  });
+
+  it('validates all Real Book snippets have 4 beats per bar and accurate isTwoFive flags', () => {
+    expect(REALBOOK_SNIPPETS.length).toBeGreaterThanOrEqual(30);
+    for (const s of REALBOOK_SNIPPETS) {
+      const sum1 = s.melody1.reduce((acc, e) => acc + e.beats, 0);
+      const sum2 = s.melody2.reduce((acc, e) => acc + e.beats, 0);
+      expect(sum1).toBe(4);
+      expect(sum2).toBe(4);
+
+      const rootDiff = ((s.chord2.rootPc - s.chord1.rootPc) % 12 + 12) % 12;
+      const isActuallyTwoFive =
+        rootDiff === 5 &&
+        (s.chord1.quality === 'm7' || s.chord1.quality === 'm7b5') &&
+        s.chord2.quality === '7';
+      expect(isActuallyTwoFive).toBe(s.isTwoFive);
     }
   });
 });

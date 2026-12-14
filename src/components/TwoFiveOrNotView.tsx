@@ -4,9 +4,14 @@ import {
   generateTwoFiveOrNotQuestion,
   TwoFiveOrNotQuestion,
 } from '../theory/twoFiveOrNot';
+import {
+  pickRandomRealBookSnippet,
+  RealBookSnippet,
+} from '../theory/realbookSnippets';
 import { QualityFilter, TargetMode } from '../types/quiz';
 import { synth } from '../audio/synth';
 import { SheetStaff } from './SheetStaff';
+import { LeadSheetStaff } from './LeadSheetStaff';
 
 interface TwoFiveOrNotViewProps {
   soundEnabled: boolean;
@@ -15,37 +20,70 @@ interface TwoFiveOrNotViewProps {
 export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled }) => {
   const [displayMode, setDisplayMode] = useState<TargetMode>('chords');
   const [quality, setQuality] = useState<QualityFilter>('both');
-  const [question, setQuestion] = useState<TwoFiveOrNotQuestion>(() =>
+
+  // Chords mode = Real Book lead sheet snippets; Notes mode = Grand Staff chord sight-reading
+  const [snippet, setSnippet] = useState<RealBookSnippet>(() =>
+    pickRandomRealBookSnippet('both')
+  );
+  const [staffQuestion, setStaffQuestion] = useState<TwoFiveOrNotQuestion>(() =>
     generateTwoFiveOrNotQuestion('both')
   );
+
   const [answer, setAnswer] = useState<{ guess: boolean; isCorrect: boolean } | null>(null);
   const [activeMeasure, setActiveMeasure] = useState<0 | 1 | null>(null);
   const [score, setScore] = useState({ correct: 0, total: 0, streak: 0 });
 
-  const handlePlay = useCallback(
-    (q: TwoFiveOrNotQuestion = question) => {
-      if (!soundEnabled) return;
-      synth.playSequence([q.chord1.allMidi, q.chord2.allMidi], 860, (idx) => {
-        setActiveMeasure(idx === 0 || idx === 1 ? idx : null);
-      });
-    },
-    [question, soundEnabled]
-  );
+  const currentIsTwoFive =
+    displayMode === 'chords' ? snippet.isTwoFive : staffQuestion.isTwoFive;
+  const currentChord1 =
+    displayMode === 'chords' ? snippet.chord1 : staffQuestion.chord1;
+  const currentChord2 =
+    displayMode === 'chords' ? snippet.chord2 : staffQuestion.chord2;
+  const currentExplanation =
+    displayMode === 'chords' ? snippet.explanation : staffQuestion.explanation;
+
+  const handlePlay = useCallback(() => {
+    if (!soundEnabled) return;
+    if (displayMode === 'chords') {
+      synth.playLeadSheet(
+        snippet.chord1.allMidi,
+        snippet.chord2.allMidi,
+        snippet.melody1.map((e) => ({ midi: e.spelled?.midi ?? null, beats: e.beats })),
+        snippet.melody2.map((e) => ({ midi: e.spelled?.midi ?? null, beats: e.beats })),
+        132,
+        setActiveMeasure
+      );
+    } else {
+      synth.playSequence(
+        [staffQuestion.chord1.allMidi, staffQuestion.chord2.allMidi],
+        860,
+        (idx) => {
+          setActiveMeasure(idx === 0 || idx === 1 ? idx : null);
+        }
+      );
+    }
+  }, [displayMode, snippet, staffQuestion, soundEnabled]);
 
   const nextCard = useCallback(
-    (qualityOverride?: QualityFilter) => {
+    (modeOverride?: TargetMode, qualityOverride?: QualityFilter) => {
+      const m = modeOverride ?? displayMode;
+      const q = qualityOverride ?? quality;
       synth.stopScheduled();
       setActiveMeasure(null);
       setAnswer(null);
-      setQuestion(generateTwoFiveOrNotQuestion(qualityOverride ?? quality));
+      if (m === 'chords') {
+        setSnippet((prev) => pickRandomRealBookSnippet(q, prev.id));
+      } else {
+        setStaffQuestion(generateTwoFiveOrNotQuestion(q));
+      }
     },
-    [quality]
+    [displayMode, quality]
   );
 
   const handleGuess = useCallback(
     (guessIsTwoFive: boolean) => {
       if (answer !== null) return;
-      const isCorrect = guessIsTwoFive === question.isTwoFive;
+      const isCorrect = guessIsTwoFive === currentIsTwoFive;
       setAnswer({ guess: guessIsTwoFive, isCorrect });
       setScore((prev) => ({
         correct: prev.correct + (isCorrect ? 1 : 0),
@@ -56,7 +94,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
         synth.playFeedback(isCorrect);
       }
     },
-    [answer, question.isTwoFive, soundEnabled]
+    [answer, currentIsTwoFive, soundEnabled]
   );
 
   useEffect(() => {
@@ -100,7 +138,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
               onClick={() => {
                 if (m !== displayMode) {
                   setDisplayMode(m);
-                  nextCard();
+                  nextCard(m, quality);
                 }
               }}
             >
@@ -117,7 +155,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
               className={quality === q ? 'active' : ''}
               onClick={() => {
                 setQuality(q);
-                nextCard(q);
+                nextCard(displayMode, q);
               }}
             >
               {q === 'major' ? 'Major' : q === 'minor' ? 'Minor' : 'Both'}
@@ -135,7 +173,7 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
         <div className="question-top">
           <div className="hon-meta">
             <span className="quality-pill">
-              2-5 or Not · {displayMode === 'chords' ? 'Chords' : 'Notes'}
+              2-5 or Not · {displayMode === 'chords' ? 'Real Book' : 'Notes'}
             </span>
             {score.total > 0 && (
               <span className="mono muted hon-score">
@@ -153,32 +191,32 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
           <button
             type="button"
             className="btn-ghost btn-sm"
-            onClick={() => handlePlay()}
+            onClick={handlePlay}
             disabled={!soundEnabled}
-            title="Hear the two chords (Space)"
+            title="Hear excerpt (Space)"
           >
             <Play size={13} />
             <span>Hear</span>
           </button>
         </div>
 
-        {displayMode === 'notes' ? (
+        {displayMode === 'chords' ? (
+          <LeadSheetStaff
+            chord1={snippet.chord1}
+            chord2={snippet.chord2}
+            melody1={snippet.melody1}
+            melody2={snippet.melody2}
+            activeMeasure={activeMeasure}
+            showChords
+            standardLabel={answer ? `${snippet.standard} · ${snippet.bars}` : null}
+          />
+        ) : (
           <SheetStaff
-            chord1={question.chord1}
-            chord2={question.chord2}
+            chord1={staffQuestion.chord1}
+            chord2={staffQuestion.chord2}
             activeMeasure={activeMeasure}
             revealSymbols={answer !== null}
           />
-        ) : (
-          <div className="hon-chart" aria-label="Two chord symbols">
-            <div className={`hon-chord-box ${activeMeasure === 0 ? 'is-playing' : ''}`}>
-              <span className="hon-chord-sym mono">{question.chord1.displaySymbol}</span>
-            </div>
-            <span className="hon-barline" aria-hidden="true" />
-            <div className={`hon-chord-box ${activeMeasure === 1 ? 'is-playing' : ''}`}>
-              <span className="hon-chord-sym mono">{question.chord2.displaySymbol}</span>
-            </div>
-          </div>
         )}
 
         {/* Binary Choice Buttons */}
@@ -211,9 +249,9 @@ export const TwoFiveOrNotView: React.FC<TwoFiveOrNotViewProps> = ({ soundEnabled
               </span>
               <div className="hon-explanation">
                 <strong className="mono">
-                  {question.chord1.displaySymbol} → {question.chord2.displaySymbol}
+                  {currentChord1.displaySymbol} → {currentChord2.displaySymbol}
                 </strong>
-                <span className="muted"> · {question.explanation}</span>
+                <span className="muted"> · {currentExplanation}</span>
               </div>
             </div>
             <button type="button" className="btn-primary btn-sm" onClick={() => nextCard()}>
