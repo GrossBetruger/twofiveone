@@ -45,4 +45,21 @@ describe('Two-Five or Not generator & staff notation', () => {
     expect(trueCount).toBeGreaterThan(10);
     expect(falseCount).toBeGreaterThan(10);
   });
+
+  it('keeps chord root accidentals consistent and avoids double accidentals', () => {
+    for (let i = 0; i < 120; i++) {
+      const q = generateTwoFiveOrNotQuestion('both');
+      const roots = [q.chord1.root, q.chord2.root];
+      const hasSharpRoot = roots.some((r) => r.includes('#'));
+      const hasFlatRoot = roots.some((r) => r.includes('b'));
+      expect(hasSharpRoot && hasFlatRoot).toBe(false);
+
+      for (const c of [q.chord1, q.chord2]) {
+        for (const n of [c.bassNote, ...c.trebleNotes]) {
+          expect(n.accidental).not.toBe('##');
+          expect(n.accidental).not.toBe('bb');
+        }
+      }
+    }
+  });
 });

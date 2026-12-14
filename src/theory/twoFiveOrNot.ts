@@ -101,40 +101,15 @@ function spellFromLetterAndPc(letter: NoteLetter, targetPc: number, targetMidi: 
 }
 
 /**
- * Choose a clean root spelling that avoids double-sharps / double-flats for a given chord quality.
- */
-function sanitizeRootForQuality(root: string, quality: ChordQuality): string {
-  const { pc } = parseRootSpelling(root);
-  // Specific cases where sharp vs flat avoids awkward Fb/Cb/E#/B# or double accidentals
-  if (pc === 6) {
-    // F# vs Gb
-    return quality === 'maj7' ? 'Gb' : 'F#';
-  }
-  if (pc === 1) {
-    return quality === 'm7' || quality === 'm7b5' ? 'C#' : 'Db';
-  }
-  if (pc === 8) {
-    return quality === 'm7b5' ? 'G#' : 'Ab';
-  }
-  if (pc === 3) {
-    return quality === 'm7b5' ? 'D#' : 'Eb';
-  }
-  if (pc === 10) {
-    return 'Bb';
-  }
-  return root;
-}
-
-/**
  * Build a properly spelled Grand-Staff chord (bass root + close treble voicing around C4-F5).
- * Optionally voice-leads treble notes close to a previous chord's average MIDI pitch.
+ * Preserves the exact root spelling (sharp or flat) so two chords in the same excerpt
+ * stay consistent with the key's accidental side — just like real sheet music.
  */
 export function buildNotatedChord(
-  rawRoot: string,
+  root: string,
   quality: ChordQuality,
   prevTrebleAvgMidi?: number
 ): NotatedChord {
-  const root = sanitizeRootForQuality(rawRoot, quality);
   const { letter: rootLetter, accidental: rootAcc, pc: rootPc } = parseRootSpelling(root);
   const rootLetterIdx = LETTERS.indexOf(rootLetter);
 
@@ -239,53 +214,62 @@ export function generateTwoFiveOrNotQuestion(
 
   // Generate a realistic musical distractor ("Not a 2-5")
   const trapType = Math.floor(Math.random() * 5);
-  const preferFlats = base.accidentalGroup === 'flat';
+  // Keep both chords on the same accidental side (# or b) as the key
+  const preferFlats =
+    base.accidentalGroup === 'flat' ||
+    (base.accidentalGroup === 'natural' && Math.random() < 0.5);
   const pickRootName = (pc: number) => {
     const n = ((pc % 12) + 12) % 12;
     return preferFlats ? CLEAN_ROOT_BY_PC[n].flat : CLEAN_ROOT_BY_PC[n].sharp;
   };
 
+  const hasDoubleAcc = (chord: NotatedChord) =>
+    chord.bassNote.accidental === '##' ||
+    chord.bassNote.accidental === 'bb' ||
+    chord.trebleNotes.some((n) => n.accidental === '##' || n.accidental === 'bb');
+
   let c1: NotatedChord;
   let c2: NotatedChord;
   let explanation: string;
 
-  if (trapType === 0) {
-    // Wrong root movement (e.g., up a 5th instead of up a 4th, or up a major 2nd / minor 3rd)
-    const wrongIntervals = [7, 2, 3, 6, 10]; // NOT 5 (up a 4th)!
-    const interval = wrongIntervals[Math.floor(Math.random() * wrongIntervals.length)];
-    const wrongVRoot = pickRootName(ii.rootPc + interval);
+  if (trapType === 0 || trapType === 4) {
+    // Wrong root movement (e.g., up a 5th instead of up a 4th, or up a 2nd/3rd/tritone)
+    const wrongIntervals = [7, 2, 3, 6, 10, 1].sort(() => Math.random() - 0.5);
     c1 = buildNotatedChord(ii.root, ii.quality);
     const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
-    c2 = buildNotatedChord(wrongVRoot, '7', avg1);
+    // Pick the first interval whose chord stays clean (no double-sharps / double-flats)
+    let picked = buildNotatedChord(pickRootName(ii.rootPc + wrongIntervals[0]), '7', avg1);
+    for (const interval of wrongIntervals) {
+      const candidate = buildNotatedChord(pickRootName(ii.rootPc + interval), '7', avg1);
+      if (!hasDoubleAcc(candidate)) {
+        picked = candidate;
+        break;
+      }
+    }
+    c2 = picked;
     explanation = `Roots move ${c1.root} → ${c2.root} (not up a 4th / down a 5th)`;
   } else if (trapType === 1) {
     // Wrong first chord quality (e.g., dominant 7 or maj7 instead of m7 / ø7)
     const wrongQ: ChordQuality = Math.random() < 0.5 ? '7' : 'maj7';
-    c1 = buildNotatedChord(ii.root, wrongQ);
+    const candidate1 = buildNotatedChord(ii.root, wrongQ);
+    c1 = hasDoubleAcc(candidate1) ? buildNotatedChord(ii.root, 'm7' === ii.quality ? 'm7b5' : 'm7') : candidate1;
     const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
     c2 = buildNotatedChord(v.root, '7', avg1);
-    explanation = `${c1.displaySymbol} is ${wrongQ === '7' ? 'dominant' : 'major 7'}, not ${ii.roman}`;
+    explanation = `${c1.displaySymbol} is not ${ii.roman}`;
   } else if (trapType === 2) {
     // Wrong second chord quality (e.g., m7 or maj7 instead of dominant 7)
     const wrongQ: ChordQuality = Math.random() < 0.5 ? 'm7' : 'maj7';
     c1 = buildNotatedChord(ii.root, ii.quality);
     const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
-    c2 = buildNotatedChord(v.root, wrongQ, avg1);
-    explanation = `${c2.displaySymbol} is ${wrongQ === 'm7' ? 'minor 7' : 'major 7'}, not V7`;
-  } else if (trapType === 3) {
+    const candidate2 = buildNotatedChord(v.root, wrongQ, avg1);
+    c2 = hasDoubleAcc(candidate2) ? buildNotatedChord(v.root, 'm7', avg1) : candidate2;
+    explanation = `${c2.displaySymbol} is ${c2.quality === 'm7' ? 'minor 7' : 'major 7'}, not V7`;
+  } else {
     // Reversed: V7 -> ii7
     c1 = buildNotatedChord(v.root, v.quality);
     const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
     c2 = buildNotatedChord(ii.root, ii.quality, avg1);
     explanation = `Reversed order (${v.roman} → ${ii.roman}, not ${ii.roman} → ${v.roman})`;
-  } else {
-    // Two chords a half-step or tritone apart with dominant/minor qualities
-    const offset = Math.random() < 0.5 ? 1 : 6;
-    const wrongRoot = pickRootName(ii.rootPc + offset);
-    c1 = buildNotatedChord(ii.root, ii.quality);
-    const avg1 = c1.trebleNotes.reduce((s, n) => s + n.midi, 0) / c1.trebleNotes.length;
-    c2 = buildNotatedChord(wrongRoot, '7', avg1);
-    explanation = `${c1.displaySymbol} → ${c2.displaySymbol} is not a ii–V (expected ${v.displaySymbol})`;
   }
 
   return {
