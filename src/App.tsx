@@ -10,10 +10,11 @@ import {
 } from './storage/stats';
 import { QuizConfig } from './types/quiz';
 import { QuizSession } from './components/QuizSession';
+import { TwoFiveOrNotView } from './components/TwoFiveOrNotView';
 import { MasteryView } from './components/MasteryView';
 import { ReferenceView } from './components/ReferenceView';
 
-type AppTab = 'practice' | 'mastery' | 'reference';
+type AppTab = 'practice' | 'twofiveornot' | 'mastery' | 'reference';
 
 const DEFAULT_CONFIG: QuizConfig = {
   target: 'chords',
@@ -73,6 +74,7 @@ export const App: React.FC = () => {
           {(
             [
               { id: 'practice', label: 'Practice' },
+              { id: 'twofiveornot', label: '2-5 or Not' },
               { id: 'mastery', label: 'Mastery' },
               { id: 'reference', label: 'Reference' },
             ] as { id: AppTab; label: string }[]
@@ -116,6 +118,10 @@ export const App: React.FC = () => {
             onRecordAttempt={handleRecordAttempt}
             onRecordTimedScore={handleRecordTimedScore}
           />
+        )}
+
+        {tab === 'twofiveornot' && (
+          <TwoFiveOrNotView soundEnabled={config.soundEnabled} />
         )}
 
         {tab === 'mastery' && (

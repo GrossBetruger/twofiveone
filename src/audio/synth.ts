@@ -102,15 +102,16 @@ class ElectricPianoSynth {
     });
   }
 
-  public playProgression(
-    voicings: [number[], number[], number[]],
+  public playSequence(
+    voicings: number[][],
     stepMs = 820,
     onChordStart?: (index: number | null) => void
   ): void {
     this.stopScheduled();
     voicings.forEach((voicing, idx) => {
       const delay = idx * stepMs;
-      const durationSec = idx === 2 ? 1.8 : (stepMs / 1000) * 1.15;
+      const isLast = idx === voicings.length - 1;
+      const durationSec = isLast ? 1.8 : (stepMs / 1000) * 1.15;
       const timerId = window.setTimeout(() => {
         onChordStart?.(idx);
         this.playChord(voicing, durationSec, 22);
@@ -120,8 +121,16 @@ class ElectricPianoSynth {
 
     const endId = window.setTimeout(() => {
       onChordStart?.(null);
-    }, stepMs * 3 + 500);
+    }, stepMs * voicings.length + 500);
     this.activeTimeouts.push(endId);
+  }
+
+  public playProgression(
+    voicings: [number[], number[], number[]],
+    stepMs = 820,
+    onChordStart?: (index: number | null) => void
+  ): void {
+    this.playSequence(voicings, stepMs, onChordStart);
   }
 
   public playFeedback(isCorrect: boolean): void {

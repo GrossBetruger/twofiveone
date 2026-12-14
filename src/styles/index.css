@@ -1152,6 +1152,94 @@ button {
   width: 56px;
 }
 
+/* Sheet Music Staff & 2-5 or Not */
+.sheet-wrap {
+  width: 100%;
+  background: #0e1015;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 10px 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.sheet-svg {
+  width: 100%;
+  max-width: 540px;
+  height: auto;
+  display: block;
+}
+
+.clef-glyph {
+  font-family: 'Apple Symbols', 'Bravura', 'Segoe UI Symbol', 'Noto Music', serif;
+  user-select: none;
+}
+
+.hon-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hon-score {
+  font-size: 0.82rem;
+}
+
+.hon-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.hon-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 18px;
+  border-radius: 12px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  transition: all 0.15s;
+}
+
+.hon-no:hover {
+  border-color: var(--red-border);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.hon-yes:hover {
+  border-color: var(--green-border);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.hon-kbd {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.hon-explanation {
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
 /* Responsive */
 @media (max-width: 720px) {
   .app-shell {
